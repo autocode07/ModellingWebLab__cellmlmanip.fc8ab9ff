@@ -158,7 +158,7 @@ class BooleanUnitsError(UnitError):
                        'unit dimensionality rules.'
 
 
-class UnitStore(object):
+class UnitStore():
     """Wraps the underlying Pint UnitRegistry to provide unit handling for the model's Sympy
     expressions. Getting and checking units is handled by this class.
     """
@@ -186,23 +186,8 @@ class UnitStore(object):
             {'multiplier': float, 'units': string, 'exponent': integer, 'prefix': string/integer}
             Not all fields necessary but 'units' must match a unit in Pint registry
         """
-        assert units_name not in CELLML_UNITS, 'Cannot redefine CellML unit <%s>' % units_name
-
-        unit_definition = self._make_pint_unit_definition(units_name, unit_attributes)
-
-        if unit_definition is not None:
-            assert not self._is_unit_defined(units_name), 'Unit <%s> already exists' % units_name
-
-            # check whether the definition is dimensionless (e.g. a dimensionless scaling factor)
-            definition = self.ureg.parse_expression(unit_definition.split('=')[1])
-            # if the unit is dimensionless
-            if definition.dimensionless:
-                # get the scale factor by converting the quantity to dimensionless
-                scale_factor = definition.to(self.ureg.dimensionless)
-                # dimensionless units can't be created using definition strings
-                unit_definition = UnitDefinition(units_name, '', (), ScaleConverter(scale_factor))
-
-            self._define_pint_unit(units_name, unit_definition)
+        """TODO: Implement this function"""
+        pass
 
     def add_preferred_custom_unit_name(self, units_name, unit_attributes):
         """
@@ -246,8 +231,8 @@ class UnitStore(object):
             return False
 
     def _define_pint_unit(self, units_name, definition_string_or_instance):
-        self.ureg.define(definition_string_or_instance)
-        self.custom_defined.add(units_name)
+        """TODO: Implement this function"""
+        pass
 
     def get_quantity(self, unit_name):
         """Returns a pint.Unit with the given name from the UnitRegistry.
@@ -255,10 +240,8 @@ class UnitStore(object):
         :return: pint.Unit
         throws pint.UndefinedUnitError if te unit is not present in registry
         """
-        try:
-            return self.ureg.parse_expression(unit_name).units
-        except pint.UndefinedUnitError:
-            raise KeyError('Cannot find unit <%s> in unit registry' % unit_name)
+        """TODO: Implement this function"""
+        pass
 
     def _make_pint_unit_definition(self, units_name, unit_attributes):
         """
@@ -384,6 +367,23 @@ class UnitStore(object):
             conversion_factor = self.convert_to(1 * self.summarise_units(expression), to_unit).magnitude
 
         if math.isclose(conversion_factor, 1.0):
+            return 1.0
+        else:
+            return conversion_factor
+
+    def dimensionally_equivalent(self, symbol1, symbol2):
+        """Returns whether two expressions, symbol1 and symbol2,
+         are dimensionally_equivalent (same units ignoring a calling factor).
+        :param symbol1: the first expression to compare
+        :param symbol2: the second expression to compare
+        :return True if units are equal (regardless of quantity), False otherwise
+        """
+        try:
+            self.get_conversion_factor(from_unit=self.summarise_units(symbol1),
+                                       to_unit=self.summarise_units(symbol2))
+            return True
+        except pint.errors.DimensionalityError:
+            return False
             return 1.0
         else:
             return conversion_factor
