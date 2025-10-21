@@ -82,32 +82,35 @@ class Transpiler(object):
         :param xml_node: a DOM element of parsed MathML
         :return: a list of SymPy expressions
         """
-        # Collect the parsed expression(s) (i.e. SymPy output) into list
-        sympy_expressions = []
-
-        # For each child element of this DOM node
-        for child_node in xml_node.childNodes:
-            # If this is a Text node (no child nodes)
-            if child_node.nodeType == Node.TEXT_NODE:
-                # We should be handling text between tags explicitly in the handler
-                # (see cn_handler for an example), show a message
-                text = child_node.data.strip()
-                if text:
-                    logger.warning('Unhandled text node in <%s>: "%s"', child_node.tagName, text)
-            elif child_node.nodeType == child_node.ELEMENT_NODE:
-                # Call the appropriate MathML handler function for this tag
-                tag_name = child_node.tagName
-                if tag_name in self.handlers:
-                    sympy_expressions.append(self.handlers[tag_name](child_node))
-                    logger.debug('Transpiled node %s ⟶ %s',
-                                 child_node.toxml(), sympy_expressions[-1])
+        # Handle text nodes - return the text content
+        if xml_node.nodeType == Node.TEXT_NODE:
+            return xml_node.data.strip()
+    
+        # Handle element nodes
+        if xml_node.nodeType == Node.ELEMENT_NODE:
+            tag_name = xml_node.tagName
+        
+            # If we have a specific handler for this tag, use it
+            if tag_name in self.handlers:
+                handler = self.handlers[tag_name]
+                return handler(xml_node)
+        
+            # No specific handler - recursively process child nodes
+            result = []
+            for child in xml_node.childNodes:
+                # Skip whitespace-only text nodes
+                if child.nodeType == Node.TEXT_NODE and not child.data.strip():
+                    continue
+                child_result = self.transpile(child)
+                if isinstance(child_result, list):
+                    result.extend(child_result)
                 else:
-                    # MathML handler function not found for this tag!
-                    raise NotImplementedError('No handler for element <%s>' % tag_name)
-            elif child_node.nodeType not in [Node.COMMENT_NODE, Node.PROCESSING_INSTRUCTION_NODE]:
-                raise NotImplementedError('Unknown node type %d' % child_node.nodeType)
-
-        return sympy_expressions
+                    result.append(child_result)
+        
+            return result
+    
+        # For other node types, return empty list
+        return []
 
     # MATHML ELEMENT HANDLERS ######################################################################
 
